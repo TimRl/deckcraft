@@ -1,0 +1,50 @@
+name: Verify live display detection
+on:
+  push:
+    branches: [check-projector]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_DEV_OPT_LEVEL: "0"
+      CARGO_INCREMENTAL: "0"
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_I18N_DIR: ${{ github.workspace }}/craft-i18n
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: storytold/craft-fonts
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+          path: craft-fonts
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: storytold/craft-i18n
+          ref: e388c15f1b3a5f0c4b6a8f7a9f1a2024f7aca832
+          path: craft-i18n
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+          rustup update stable --no-self-update
+          rustup default stable
+      - run: cargo fmt --all --check
+        id: fmt
+        continue-on-error: true
+      - name: Confirm the old display decision fails the regression
+        run: |
+          sed -i '/let origins = match/,/origins.first()/c\    WindowHost::of(ctx).monitors().len() != 1' crates/ui-egui/src/app/playback.rs
+          if cargo test --locked -p deckcraft-ui-egui --lib presenter_view_rechecks_the_projector_between_shows > "$RUNNER_TEMP/red" 2>&1; then exit 1; fi
+          tail -30 "$RUNNER_TEMP/red"
+          grep -q 'presenter_view_rechecks_the_projector_between_shows .*FAILED' "$RUNNER_TEMP/red"
+          git restore crates/ui-egui/src/app/playback.rs
+      - run: cargo test --locked -p deckcraft-ui-egui --lib -- --test-threads=1
+      - run: cargo test --locked -p deckcraft -- --test-threads=1
+      - run: cargo clippy --locked -p deckcraft-ui-egui -p deckcraft --all-targets --no-deps -- -D warnings
+      - run: test "${{ steps.fmt.outcome }}" = success

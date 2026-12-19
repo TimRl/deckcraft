@@ -1470,6 +1470,9 @@ fn the_show_uses_the_saved_display_without_asking() {
         let show = harness.state().show.as_ref().unwrap();
         assert!(show.started);
         assert_eq!(show.display, Some(expected), "saved {saved:?}, editor on {editor}");
+        if cfg!(target_os = "macos") {
+            assert_eq!(show.show_move.map(|m| m.to), (expected != editor).then_some(expected));
+        }
         assert_eq!(harness.state().ui.show_display, saved, "starting a show keeps the saved choice");
         harness.state_mut().run("show.end", json!({})).unwrap();
         harness.run_steps(2);

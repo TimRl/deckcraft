@@ -382,8 +382,7 @@ fn media_bar(
 }
 
 /// A full-screen show fills the display selected in Set Up Slide Show (falling back when it was disconnected), and
-/// Presenter View gets its place. The shell takes the window full screen for the show's page; `SetMonitor`, sent
-/// after it, makes that the chosen display. The editor window is put back afterwards ([`SlideApp::restore_editor`]).
+/// Presenter View gets its place. The editor window is put back afterwards ([`SlideApp::restore_editor`]).
 fn start_on_display(app: &mut SlideApp, ctx: &egui::Context, show: &mut Show, doc: &Presentation, now: f64) {
     show.settle_from = now;
     // A remote Presenter View (the web's second window) leaves the audience window as it is.
@@ -401,7 +400,13 @@ fn start_on_display(app: &mut SlideApp, ctx: &egui::Context, show: &mut Show, do
         // The shell takes the window full screen where it is: another display needs `SetMonitor`, the editor's does
         // not (asked again, the window enters full screen a second time).
         if app.displays.editor != Some(d) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::SetMonitor(d));
+            // macOS can ignore a monitor change once the shell has started entering full screen.
+            // Use the same windowed move and position acknowledgement as Swap Displays.
+            if cfg!(target_os = "macos") {
+                show.show_move = Some(crate::displays::ShowMove::new(d));
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::SetMonitor(d));
+            }
         }
     }
     if show.presenter {

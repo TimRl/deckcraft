@@ -1708,7 +1708,14 @@ fn swap_displays_works_without_a_reported_presenter_position() {
     harness.state_mut().displays = two_displays();
     harness.state_mut().start_show(0, false);
     harness.run_steps(2);
-    // The test window never fills the display: let Presenter View stop waiting for it.
+    // The test backend cannot move its window. Let startup finish its bounded retries before swapping.
+    for _ in 0..300 {
+        if harness.state().show.as_ref().unwrap().show_move.is_none() {
+            break;
+        }
+        harness.run_steps(1);
+    }
+    assert!(harness.state().show.as_ref().unwrap().show_move.is_none());
     harness.state_mut().show.as_mut().unwrap().settle_from = -100.0;
     harness.run_steps(3);
     harness.state_mut().show.as_mut().unwrap().presenter_at = None;
@@ -1719,4 +1726,19 @@ fn swap_displays_works_without_a_reported_presenter_position() {
     assert_eq!(show.display, Some(0), "the show moves to the other display");
     assert!(show.show_move.is_some());
     assert_eq!(harness.state().ui.show_display, Some(0), "and Swap Displays saves it");
+}
+
+#[test]
+fn a_mirrored_projector_is_not_a_separate_desktop() {
+    let mut harness = display_harness(deckcraft_engine::Session::with_new(), Services::default());
+    harness.state_mut().ui.presenter_view = true;
+    let mut mirrored = two_displays();
+    mirrored.list[1].x = 0;
+    harness.state_mut().displays = mirrored;
+    harness.state_mut().start_show(0, false);
+    harness.run_steps(3);
+    let show = harness.state().show.as_ref().unwrap();
+    assert!(!show.presenter);
+    assert_eq!(show.display, None);
+    assert!(harness.state().ui.presenter_view);
 }

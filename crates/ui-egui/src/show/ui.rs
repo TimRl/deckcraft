@@ -390,7 +390,15 @@ fn start_on_display(app: &mut SlideApp, ctx: &egui::Context, show: &mut Show, do
         return;
     }
     app.refresh_displays();
-    if app.displays.list.len() > 1 {
+    let outputs = &app.displays.list;
+    if let Some(first) = outputs.first() {
+        let extended = outputs.iter().any(|d| (d.x, d.y) != (first.x, first.y));
+        if matches!(show.presenter_start, PresenterStart::Setting) {
+            show.presenter = extended;
+        }
+        if !extended {
+            return;
+        }
         let d = app.displays.first_choice(app.ui.show_display, app.ui.show_display_id.as_ref());
         show.display = Some(d);
         // A restore still pending from the last show keeps the place from before that one.
@@ -436,7 +444,11 @@ fn move_show(ctx: &egui::Context, show: &mut Show, displays: &crate::displays::D
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x as f32 / ppp, y as f32 / ppp)));
             }
         }
-        Some(MoveStep::Enter(d)) => ctx.send_viewport_cmd(egui::ViewportCommand::SetMonitor(d)),
+        Some(MoveStep::Enter(d)) => {
+            // Start the presenter's settling timeout after moving, even on a slow Space transition.
+            show.settle_from = now;
+            ctx.send_viewport_cmd(egui::ViewportCommand::SetMonitor(d));
+        }
     }
     ctx.request_repaint();
 }

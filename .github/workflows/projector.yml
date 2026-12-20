@@ -22,6 +22,7 @@ jobs:
           path: craft-fonts
           persist-credentials: false
       - run: |
+          uname -m
           sudo apt-get update -qq
           sudo apt-get install -y libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
           rustup update stable --no-self-update

@@ -13,6 +13,7 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
     steps:
+      - run: uname -m
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false

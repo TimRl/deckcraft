@@ -1,5 +1,6 @@
 name: Build Linux projector test binary
 on:
+  workflow_dispatch:
   push:
     branches: [linux-projector-binary]
 permissions:

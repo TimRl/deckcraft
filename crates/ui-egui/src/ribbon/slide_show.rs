@@ -29,24 +29,16 @@ fn monitors(app: &mut SlideApp, ui: &mut egui::Ui) {
         None => Monitor::Automatic,
     };
     let mut entries = vec![Entry::new(Monitor::Automatic, "Automatic")];
-    for (i, screen) in displays.list.iter().enumerate() {
-        let name = screen.name.as_deref().map(str::trim).filter(|n| !n.is_empty() && !n.starts_with("Monitor #"));
-        let number = i + 1;
-        let short = name.map_or_else(|| format!("Display {number}"), |n| format!("{number} · {n}"));
-        let role = match (displays.editor == Some(i), displays.primary == Some(i)) {
-            (true, _) => " · This screen",
-            (false, true) => " · Main display",
-            _ => "",
-        };
-        let label = format!("{short}{role} ({} × {})", screen.w, screen.h);
-        entries.push(Entry::new(Monitor::Connected(i), label).closed_label(short));
+    for i in 0..displays.list.len() {
+        if let Some(label) = crate::displays::label(&displays.list, i) {
+            entries.push(Entry::new(Monitor::Connected(i), label));
+        }
     }
     if selected == Monitor::Missing {
         entries.push(Entry::new(Monitor::Missing, "Saved display (not connected)").disabled_reason("Reconnect the display to use it"));
     }
     let mut field = Field::new("Monitor").id_salt("slide-show-monitor").show(ui, |ui, _| {
         Select::new("Slide Show Monitor", Bind::given(selected), &entries)
-            .list_width(380.0)
             .tooltip("Choose the screen that shows slides to the audience")
             .show(ui)
             .events

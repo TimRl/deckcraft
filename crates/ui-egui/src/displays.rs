@@ -202,20 +202,24 @@ impl Displays {
     }
 }
 
-/// Display `i` of `list` as Set Up Slide Show names it: its name where the system gives one ("DELL U2720Q (3840 ×
-/// 2160)"), numbered too when another display has the same name, else "Display 2 (1280 × 720)"; the size in physical
-/// pixels. On macOS winit names a display "Monitor #" and a number that changes when it is re-plugged, which says less
-/// than "Display 2": that counts as no name.
+/// Both monitor pickers show a product name when available. Driver IDs are
+/// not useful labels. Keep them in the saved identity, outside the picker.
+fn display_title(screen: &Display) -> String {
+    let name = screen.name.as_deref().unwrap_or_default().trim();
+    let numbered = ["Monitor #", "Display ", "Monitor ", r"\\.\DISPLAY", r"\.\DISPLAY"]
+        .iter()
+        .any(|prefix| name.strip_prefix(prefix).is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())));
+    if name.is_empty() || numbered || name == "Monitor #" { format!("{} × {}", screen.w, screen.h) } else { name.to_owned() }
+}
+
+/// Only ambiguous choices need a number. Use the same numbers as Identify Displays.
 pub fn label(list: &[Display], i: usize) -> Option<String> {
-    let screen = list.get(i)?;
-    let generic = |n: &str| n.strip_prefix("Monitor #").is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()));
-    let name = |d: &Display| d.name.as_deref().map(str::trim).filter(|n| !n.is_empty() && !generic(n)).map(str::to_owned);
-    let (w, h) = (screen.w, screen.h);
-    Some(match name(screen) {
-        Some(n) if list.iter().filter(|d| name(d).as_deref() == Some(n.as_str())).count() > 1 => format!("Display {}: {n} ({w} × {h})", i + 1),
-        Some(n) => format!("{n} ({w} × {h})"),
-        None => format!("Display {} ({w} × {h})", i + 1),
-    })
+    let title = display_title(list.get(i)?);
+    if list.iter().enumerate().any(|(j, other)| j != i && display_title(other) == title) {
+        Some(format!("{title} · {}", i + 1))
+    } else {
+        Some(title)
+    }
 }
 
 /// One step of moving a full-screen show to another display ([`ShowMove::next`]).
@@ -375,18 +379,27 @@ mod label_tests {
     }
 
     #[test]
+    fn named_displays_hide_resolution_and_generic_outputs_show_only_resolution() {
+        let list = [named(Some("  HP Z27  "), 0), named(Some(r"\\.\DISPLAY2"), 1920), named(Some("Built-in display"), 3840)];
+        assert_eq!(label(&list, 0).as_deref(), Some("HP Z27"));
+        assert_eq!(label(&list, 1).as_deref(), Some("1920 × 1080"));
+        assert_eq!(label(&list, 2).as_deref(), Some("Built-in display"));
+        assert_eq!(label(&[named(Some("Display 1"), 0)], 0).as_deref(), Some("1920 × 1080"));
+    }
+
+    #[test]
     fn displays_are_listed_by_name_where_it_says_something() {
         let list = [named(Some("DELL U2720Q"), 0), named(None, 1920), named(Some("Monitor #41031"), 3840), named(Some("  "), 5760)];
-        assert_eq!(label(&list, 0).as_deref(), Some("DELL U2720Q (1920 × 1080)"));
-        assert_eq!(label(&list, 1).as_deref(), Some("Display 2 (1920 × 1080)"));
+        assert_eq!(label(&list, 0).as_deref(), Some("DELL U2720Q"));
+        assert_eq!(label(&list, 1).as_deref(), Some("1920 × 1080 · 2"));
         // winit's macOS name is a changing number: numbered like a display without a name.
-        assert_eq!(label(&list, 2).as_deref(), Some("Display 3 (1920 × 1080)"));
-        assert_eq!(label(&list, 3).as_deref(), Some("Display 4 (1920 × 1080)"));
+        assert_eq!(label(&list, 2).as_deref(), Some("1920 × 1080 · 3"));
+        assert_eq!(label(&list, 3).as_deref(), Some("1920 × 1080 · 4"));
         assert_eq!(label(&list, 4), None);
         // Two with the same name are told apart by number.
         let twins = [named(Some("DELL U2720Q"), 0), named(Some("DELL U2720Q"), 1920)];
-        assert_eq!(label(&twins, 1).as_deref(), Some("Display 2: DELL U2720Q (1920 × 1080)"));
-        assert_eq!(label(&[named(Some("Monitor #"), 0)], 0).as_deref(), Some("Monitor # (1920 × 1080)"));
+        assert_eq!(label(&twins, 1).as_deref(), Some("DELL U2720Q · 2"));
+        assert_eq!(label(&[named(Some("Monitor #"), 0)], 0).as_deref(), Some("1920 × 1080"));
     }
 }
 

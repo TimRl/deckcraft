@@ -1522,7 +1522,7 @@ fn ribbon_monitor_drives_the_show_and_returns_to_automatic() {
     h.run_steps(4);
     h.get_by_label("Slide Show Monitor").click();
     h.run_steps(3);
-    h.get_by_label("1 · Studio · This screen (1920 × 1080)").click();
+    h.get_by_label("Studio").click();
     h.run_steps(3);
     assert_eq!(h.state().ui.show_display, Some(0));
     assert_eq!(h.state().ui.show_display_id.as_ref().and_then(|d| d.name.as_deref()), Some("Studio"));
@@ -1553,7 +1553,7 @@ fn setup_show_display_selection_can_be_cancelled_or_saved() {
         harness.run_steps(6);
         harness.get_by_label("Slide show monitor").click();
         harness.run_steps(3);
-        harness.get_by_label("Display 2 (1280 × 720)").click();
+        harness.get_by_label("1280 × 720").click();
         harness.run_steps(3);
         assert_eq!(harness.state().ui.show_display, None, "the choice waits for OK");
         if close == "Escape" {
@@ -1667,7 +1667,7 @@ fn setup_show_keeps_a_saved_display_that_is_not_connected() {
     harness.run_steps(6);
     harness.get_by_label("Slide show monitor").click();
     harness.run_steps(3);
-    harness.get_by_label(r"\.\DISPLAY3 (1280 × 720)").click();
+    harness.get_by_label("1280 × 720").click();
     harness.run_steps(3);
     harness.get_by_label("OK").click();
     harness.run_steps(3);

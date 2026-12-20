@@ -70,12 +70,11 @@ fn mac_display_name(id: u32) -> Option<String> {
             return None;
         }
         let name = screen.localizedName().to_string();
-        let built_in = objc2_core_graphics::CGDisplayIsBuiltin(id);
-        match (name.trim(), built_in) {
-            ("", true) => Some("Built-in display".into()),
-            ("", false) => None,
-            (s, true) if !s.to_lowercase().contains("built-in") => Some(format!("{s} · Built-in")),
-            (s, _) => Some(s.to_owned()),
+        if objc2_core_graphics::CGDisplayIsBuiltin(id) {
+            Some("Built-in display".into())
+        } else {
+            let name = name.trim();
+            (!name.is_empty()).then(|| name.to_owned())
         }
     })
 }

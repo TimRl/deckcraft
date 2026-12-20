@@ -196,6 +196,10 @@ pub struct SlideApp {
     /// The displays, as the desktop app last reported them ([`SlideApp::refresh_displays`]); empty
     /// where it cannot tell ([`displays`]).
     pub displays: displays::Displays,
+    /// Logical positions for the numbered display badges, in monitor order.
+    pub monitor_origins: Option<Box<dyn Fn() -> Vec<[f32; 2]>>>,
+    pub(crate) identify_until: Option<f64>,
+    pub(crate) monitor_read_at: Option<f64>,
     /// The editor window to put back once a show on another display ends.
     editor_restore: Option<displays::EditorRestore>,
     /// Persisted window preferences.

@@ -50,6 +50,7 @@ pub static UI_COMMANDS: &[UiCommand] = &[
         params: "{on?: bool} → {on, window} (presenter view appears in a separate window beside the show; the browser draws it inside the page only when no presenter popup link is installed)",
     },
     UiCommand { id: "show.keepCursor", label: "Keep Mouse Cursor Visible", params: "{on?: bool}" },
+    UiCommand { id: "show.identify", label: "Identify Displays", params: "{}" },
     UiCommand {
         id: "show.monitor",
         label: "Slide Show Monitor",

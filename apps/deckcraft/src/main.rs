@@ -56,6 +56,30 @@ const NAMES: LogNames = LogNames::new("deckcraft");
 const PREFIX: Prefix = Prefix::new("DECKCRAFT");
 const ICON_128: &[u8] = include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.deckcraft.png");
 
+/// Match by Core Graphics display ID. NSScreen order can differ from winit's monitor order.
+#[cfg(target_os = "macos")]
+fn mac_display_name(id: u32) -> Option<String> {
+    use objc2_app_kit::NSScreen;
+    use objc2_foundation::{MainThreadMarker, NSNumber, NSString};
+
+    let screens = NSScreen::screens(MainThreadMarker::new()?);
+    let key = NSString::from_str("NSScreenNumber");
+    screens.iter().find_map(|screen| {
+        let number = screen.deviceDescription().objectForKey(&key)?;
+        if number.downcast_ref::<NSNumber>()?.unsignedIntValue() != id {
+            return None;
+        }
+        let name = screen.localizedName().to_string();
+        let built_in = objc2_core_graphics::CGDisplayIsBuiltin(id);
+        match (name.trim(), built_in) {
+            ("", true) => Some("Built-in display".into()),
+            ("", false) => None,
+            (s, true) if !s.to_lowercase().contains("built-in") => Some(format!("{s} · Built-in")),
+            (s, _) => Some(s.to_owned()),
+        }
+    })
+}
+
 struct App {
     app: SlideApp,
     panels: FilePanels,
@@ -85,6 +109,16 @@ impl eframe::App for App {
             && let Some(window) = frame.winit_window()
         {
             let window = std::sync::Arc::downgrade(window);
+            let badge_window = window.clone();
+            self.app.monitor_origins = Some(Box::new(move || {
+                let Some(w) = badge_window.upgrade() else { return Vec::new() };
+                w.available_monitors()
+                    .map(|m| {
+                        let p = m.position().to_logical::<f32>(m.scale_factor());
+                        [p.x, p.y]
+                    })
+                    .collect()
+            }));
             self.app.services.displays = Some(Box::new(move || {
                 let w = window.upgrade()?;
                 let list: Vec<_> = w.available_monitors().collect();
@@ -97,6 +131,12 @@ impl eframe::App for App {
                         .map(|m| {
                             let (at, size) = (m.position(), m.size());
                             Display {
+                                #[cfg(target_os = "macos")]
+                                name: {
+                                    use winit::platform::macos::MonitorHandleExtMacOS;
+                                    mac_display_name(m.native_id()).or_else(|| m.name())
+                                },
+                                #[cfg(not(target_os = "macos"))]
                                 name: m.name(),
                                 x: at.x,
                                 y: at.y,

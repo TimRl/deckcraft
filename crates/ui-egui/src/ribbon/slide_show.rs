@@ -3,8 +3,68 @@ use craft::keymap::CommandRef;
 use craft::menu::ribbon::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::{Arrangement, Button, ToggleButton};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _, TooltipSpec};
+use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, TooltipSpec};
+use craft::ui::form::Field;
 use craft::ui::layout_components::Stack;
+use craft::ui::pickers::Select;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Monitor {
+    Automatic,
+    Connected(usize),
+    Missing,
+}
+
+fn monitors(app: &mut SlideApp, ui: &mut egui::Ui) {
+    let now = craft::platform::clock::monotonic_ms();
+    if app.monitor_read_at.is_none_or(|last| now - last >= 1000.0) {
+        app.refresh_displays();
+        app.monitor_read_at = Some(now);
+    }
+    let displays = &app.displays;
+    let saved = app.ui.show_display_id.as_ref();
+    let selected = match displays.find(app.ui.show_display, saved) {
+        Some(i) => Monitor::Connected(i),
+        None if saved.is_some() || app.ui.show_display.is_some() => Monitor::Missing,
+        None => Monitor::Automatic,
+    };
+    let mut entries = vec![Entry::new(Monitor::Automatic, "Automatic")];
+    for (i, screen) in displays.list.iter().enumerate() {
+        let name = screen.name.as_deref().map(str::trim).filter(|n| !n.is_empty() && !n.starts_with("Monitor #"));
+        let number = i + 1;
+        let short = name.map_or_else(|| format!("Display {number}"), |n| format!("{number} · {n}"));
+        let role = match (displays.editor == Some(i), displays.primary == Some(i)) {
+            (true, _) => " · This screen",
+            (false, true) => " · Main display",
+            _ => "",
+        };
+        let label = format!("{short}{role} ({} × {})", screen.w, screen.h);
+        entries.push(Entry::new(Monitor::Connected(i), label).closed_label(short));
+    }
+    if selected == Monitor::Missing {
+        entries.push(Entry::new(Monitor::Missing, "Saved display (not connected)").disabled_reason("Reconnect the display to use it"));
+    }
+    let mut field = Field::new("Monitor").id_salt("slide-show-monitor").show(ui, |ui, _| {
+        Select::new("Slide Show Monitor", Bind::given(selected), &entries)
+            .list_width(380.0)
+            .tooltip("Choose the screen that shows slides to the audience")
+            .show(ui)
+            .events
+            .committed()
+            .copied()
+    });
+    if let Some(choice) = field.settle(|_, value| value.take()).flatten() {
+        let index = match choice {
+            Monitor::Connected(i) => Some(i),
+            Monitor::Automatic => None,
+            Monitor::Missing => return,
+        };
+        let _ = app.run("show.monitor", json!({"index": index}));
+    }
+    if app.monitor_origins.is_some() {
+        Button::command("show.identify").label("Identify Displays").tooltip("Show each display number for three seconds").show(ui);
+    }
+}
 
 /// Opens the slide show's start, setup, rehearsal and playback controls.
 pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
@@ -22,6 +82,11 @@ pub(crate) fn slide_show(app: &mut SlideApp, row: &mut RibbonRow<'_>) {
             .arrangement(Arrangement::Stacked)
             .show(ui);
     });
+    if !cfg!(target_arch = "wasm32") {
+        row.group(RibbonGroup::new("slideShow.monitors", "Monitors", Icon::PresenterView.id().into()), |ui| {
+            Stack::new().show(ui, |ui, _| monitors(app, ui));
+        });
+    }
     row.group(RibbonGroup::new("slideShow.setup", "Set Up", Icon::SetUpShow.id().into()), |ui| {
         Button::command(CommandRef::with_params("app.dialog", json!({"id": "setupShow"})))
             .icon(Icon::SetUpShow.id())

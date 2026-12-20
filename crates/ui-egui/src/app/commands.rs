@@ -221,6 +221,17 @@ impl SlideApp {
                 self.ui.presenter_view = self.flag(p, self.ui.presenter_view);
                 return Ok(json!({"on": self.ui.presenter_view, "window": !cfg!(target_arch = "wasm32") || self.services.presenter.is_some()}));
             }
+            "show.identify" => {
+                if self.show.is_some() || self.monitor_origins.is_none() {
+                    return Err("Identify Displays needs the desktop editor".into());
+                }
+                self.refresh_displays();
+                if self.displays.list.is_empty() {
+                    return Err("No displays reported".into());
+                }
+                self.identify_until = Some(craft::platform::clock::monotonic_ms() + 3000.0);
+                return Ok(json!({"displays": self.displays.list.len()}));
+            }
             "show.monitor" => {
                 // `index` into the displays as they are now; null or absent: Automatic.
                 self.refresh_displays();

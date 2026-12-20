@@ -1512,6 +1512,36 @@ fn a_browsed_show_neither_selects_nor_swaps_displays() {
 }
 
 #[test]
+fn ribbon_monitor_drives_the_show_and_returns_to_automatic() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = display_harness(deckcraft_engine::Session::with_new(), Services::default());
+    h.state_mut().displays = two_displays();
+    h.state_mut().displays.list[0].name = Some("Studio".into());
+    h.state_mut().ui.tab = "Slide Show".into();
+    h.run_steps(4);
+    h.get_by_label("Slide Show Monitor").click();
+    h.run_steps(3);
+    h.get_by_label("1 · Studio · This screen (1920 × 1080)").click();
+    h.run_steps(3);
+    assert_eq!(h.state().ui.show_display, Some(0));
+    assert_eq!(h.state().ui.show_display_id.as_ref().and_then(|d| d.name.as_deref()), Some("Studio"));
+    h.state_mut().start_show(0, false);
+    h.run_steps(3);
+    assert_eq!(h.state().show.as_ref().unwrap().display, Some(0));
+    h.state_mut().run("show.end", json!({})).unwrap();
+    h.run_steps(4);
+    h.get_by_label("Slide Show Monitor").click();
+    h.run_steps(3);
+    h.get_by_label("Automatic").click();
+    h.run_steps(3);
+    assert!(h.state().ui.show_display_id.is_none() && h.state().ui.show_display.is_none());
+    h.state_mut().start_show(0, false);
+    h.run_steps(3);
+    assert_eq!(h.state().show.as_ref().unwrap().display, Some(1));
+}
+
+#[test]
 fn setup_show_display_selection_can_be_cancelled_or_saved() {
     use crate::displays::Display;
     use egui_kittest::kittest::Queryable;

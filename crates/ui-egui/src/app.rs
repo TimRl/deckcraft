@@ -177,6 +177,9 @@ impl SlideApp {
             session,
             services: Services::default(),
             displays: crate::displays::Displays::default(),
+            monitor_origins: None,
+            identify_until: None,
+            monitor_read_at: None,
             editor_restore: None,
             ui: saved.ui,
             squiggles,
@@ -498,6 +501,36 @@ impl SlideApp {
             .show(ui, self);
         self.perf.frame_ms = craft::platform::clock::monotonic_ms() - started;
         self.issue_captures(ui);
+        if self.identify_until.is_some() {
+            self.identify_displays(&ctx);
+        }
+    }
+
+    fn identify_displays(&mut self, ctx: &egui::Context) {
+        let now = craft::platform::clock::monotonic_ms();
+        if self.show.is_some() || self.identify_until.is_none_or(|end| now >= end) {
+            self.identify_until = None;
+            return;
+        }
+        let Some(origins) = &self.monitor_origins else { return };
+        let zoom = ctx.zoom_factor();
+        for (i, [x, y]) in origins().into_iter().enumerate() {
+            let id = egui::ViewportId::from_hash_of(("identify-display", i));
+            let badge = egui::ViewportBuilder::default()
+                .with_title(format!("Display {}", i + 1))
+                .with_position(egui::pos2(x / zoom + 48.0, y / zoom + 64.0))
+                .with_inner_size([160.0, 112.0])
+                .with_decorations(false)
+                .with_active(false)
+                .with_mouse_passthrough(true)
+                .with_always_on_top();
+            ctx.show_viewport_deferred(id, badge, move |ui, _| {
+                let rect = ui.max_rect();
+                ui.painter().rect_filled(rect, 0.0, egui::Color32::from_rgb(22, 42, 70));
+                ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, i + 1, egui::FontId::proportional(72.0), egui::Color32::WHITE);
+            });
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(150));
     }
 
     fn shell_body_end(&mut self, ui: &mut egui::Ui) {
